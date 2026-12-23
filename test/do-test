@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Every check that needs no Live. An older Python than Live's own is used on purpose.
+cd ${0:A:h}; T=$(mktemp -d); trap "rm -rf $T" EXIT; bad=0
+export PYTHONDONTWRITEBYTECODE=1
+/usr/bin/python3 check.py $T || bad=1
+clang -fobjc-arc -framework Foundation -framework CoreImage readQr.m -o $T/readQr || exit 1
+for i in 0 1 2; do
+    sips -s format png $T/$i.pgm --out $T/$i.png >/dev/null
+    [[ "$($T/readQr $T/$i.png)" == "$(<$T/$i.txt)" ]] && echo "ok    QR code $i reads back" || { echo "BAD   QR code $i: $($T/readQr $T/$i.png)"; bad=1 }
+done
+exit $bad

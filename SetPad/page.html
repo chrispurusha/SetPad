@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="SetPad">
+<title>SetPad</title>
+<!-- SetPad's page. Notes: Docs/design.md -->
+<style>
+:root { color-scheme:dark; --desk:#2a2a2a; --slot:#4f4f4f; --lit:#686868; --box:#1f1f1f; --text:#e0e0e0; --dim:#a7a7a7; --on:#ff9c38; --play:#2fd35a;
+        --w:64px; --h:40px; --scene:112px; --n:0; }
+* { box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; overflow:hidden; overscroll-behavior:none; background:var(--desk); color:var(--text);
+             font:14px -apple-system, "Helvetica Neue", Arial, sans-serif; }
+body { display:flex; flex-direction:column; position:fixed; inset:0;
+       padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button { font:inherit; color:var(--text); background:#5c5c5c; border:0; border-radius:5px; padding:0 14px; height:40px; touch-action:manipulation; }
+button.lit { background:var(--on); color:#111; }
+#play.lit { background:var(--play); }
+#bar { display:flex; gap:8px; align-items:center; padding:8px; flex:none; }
+#name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dim); text-align:right; }
+#place, #tempo { background:var(--box); border-radius:5px; height:40px; line-height:40px; text-align:center; font-variant-numeric:tabular-nums; }
+#place { width:78px; } #tempo { width:78px; }
+#lost { position:fixed; left:50%; top:45%; transform:translate(-50%,-50%); background:#8c2320; padding:18px 26px; border-radius:8px; font-size:17px; z-index:9; }
+#lost[hidden] { display:none; }
+#all { flex:1; min-height:0; overflow:auto; overscroll-behavior:none; -webkit-overflow-scrolling:touch; }
+.row { display:flex; width:max-content; min-width:100%; }
+.cell { width:var(--w); height:var(--h); flex:none; margin:0 2px 2px 0; border-radius:3px; background:var(--slot); overflow:hidden;
+        display:flex; align-items:center; padding:0 4px; gap:4px; white-space:nowrap; font-size:12px; }
+.cell span { overflow:hidden; text-overflow:ellipsis; }
+.cell.off { opacity:.4; }
+.lit .cell.empty { background:var(--lit); }
+.mark { width:0; height:0; flex:none; border-left:8px solid currentColor; border-top:5px solid transparent; border-bottom:5px solid transparent; }
+.cell.playing, .cell.waiting { box-shadow:inset 0 0 0 3px var(--play); }
+.cell.waiting { animation:blink .5s steps(2, jump-none) infinite; }
+@keyframes blink { from { box-shadow:inset 0 0 0 3px var(--play); } to { box-shadow:inset 0 0 0 3px transparent; } }
+.cell.playing .mark, .cell.waiting .mark { border-left-color:var(--play); filter:drop-shadow(0 0 1px #000); }
+.scene { position:sticky; right:0; margin-left:auto; width:var(--scene); z-index:2; border-left:2px solid var(--desk); }
+.sel .scene { box-shadow:inset 0 0 0 1px var(--text); }
+.now .scene, .due .scene { box-shadow:inset 0 0 0 4px var(--play), inset 0 0 0 5px var(--desk); }
+.due .scene { animation:due .5s steps(2, jump-none) infinite; }
+@keyframes due { from { box-shadow:inset 0 0 0 4px var(--play), inset 0 0 0 5px var(--desk); } to { box-shadow:inset 0 0 0 1px var(--text); } }
+#heads, #strips { position:sticky; z-index:3; background:var(--desk); }
+#heads { top:0; } #strips { bottom:0; padding-top:2px; }
+#heads .cell { height:38px; font-weight:600; }
+#heads .cell span { white-space:normal; line-height:1.15; max-height:2.3em; overflow-wrap:anywhere; }
+.fold { margin-left:auto; flex:none; font-size:10px; }
+.strip { width:var(--w); flex:none; margin-right:2px; background:var(--slot); border-radius:3px; padding:4px; display:flex; flex-direction:column; gap:4px; }
+.strip.main { position:sticky; right:0; margin-left:auto; width:var(--scene); z-index:2; }
+.strip .stop { width:100%; height:32px; padding:0; display:flex; align-items:center; justify-content:center; gap:10px; }
+.square { width:11px; height:11px; background:var(--text); }
+.pie { width:18px; height:18px; border-radius:50%; background:conic-gradient(var(--play) calc(var(--p, 0) * 1turn), var(--box) 0); }
+.fader { position:relative; height:130px; flex:none; background:var(--box); border-radius:3px; touch-action:none; overflow:hidden; }
+.level { position:absolute; left:0; right:0; bottom:0; top:0; background:linear-gradient(#f98c1a 0 12%, #ebd926 12% 27%, #2b9c4a 27%); clip-path:inset(100% 0 0 0); }
+.knob { position:absolute; left:0; right:0; height:16px; margin-top:-8px; background:#d4d4d4; border-radius:3px; border-bottom:2px solid #888; }
+.knob::after { content:""; position:absolute; left:0; right:0; top:7px; height:2px; background:#222; }
+.db { position:absolute; right:5px; bottom:3px; font-size:11px; color:var(--text); text-shadow:0 0 3px #000; pointer-events:none; }
+.keys { display:flex; flex-wrap:wrap; gap:4px; } .keys button { flex:1 0 40%; padding:0; height:32px; font-size:13px; } .keys .o { flex-basis:100%; }
+.pan, .send { position:relative; background:var(--box); border-radius:3px; overflow:hidden; touch-action:none; font-size:11px; }
+.pan { height:34px; flex:none; line-height:34px; text-align:center; }
+.pan i, .send i { position:absolute; background:#0396a6; } .pan i { top:0; bottom:0; } .send i { left:0; right:0; bottom:0; }
+.pan b, .send b { position:relative; font-weight:400; }
+.sends { display:flex; flex-direction:column; gap:4px; flex:none; height:calc(var(--n) * 46px); }
+.send { flex:1; min-height:0; padding:3px 5px; display:flex; justify-content:space-between; } .send.off { opacity:.35; }
+.cross { display:flex; gap:4px; align-items:center; font-size:12px; }
+.cross .pan { flex:1; }
+#tabs { display:flex; gap:6px; padding:6px 8px; flex:none; align-items:center; } #tabs button { height:38px; padding:0 13px; }
+button:disabled { opacity:.35; }
+#tabs .gap { flex:1; } #bank { min-width:88px; text-align:center; color:var(--dim); font-variant-numeric:tabular-nums; }
+#heads .m, :is([data-view=mixer], [data-view=mixsends], [data-view=sends]) #heads .w { display:none; }
+:is([data-view=mixer], [data-view=mixsends], [data-view=sends]) #heads .m { display:inline; }
+/* the views: what each leaves out, and what fills the height */
+[data-view=clips] :is(.fader, .keys, .pan, .sends, .cross), [data-view=both] :is(.pan, .sends, .cross),
+[data-view=mixer] :is(#grid, .sends), [data-view=mixsends] :is(#grid, .pan:not(.cross .pan)), [data-view=sends] :is(#grid, .strip:not(.main) .fader, .pan:not(.cross .pan)) { display:none; }
+:is([data-view=mixer], [data-view=mixsends], [data-view=sends]) #all { display:flex; flex-direction:column; align-items:flex-start; }
+:is([data-view=mixer], [data-view=mixsends], [data-view=sends]) #strips { flex:1; min-height:0; }
+:is([data-view=mixer], [data-view=mixsends], [data-view=sends]) .fader { flex:1; min-height:60px; height:auto; }
+[data-view=sends] .sends { flex:1; height:auto; }
+.keys .s.lit { background:#4c9cff; } .keys .a.lit { background:#dc332b; color:#fff; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="play">Play</button><button id="stopall">Stop All</button>
+  <div id="place">1. 1</div><div id="tempo">120.00</div>
+  <button id="tap">Tap</button><button id="click">Click</button>
+  <div id="name"></div>
+  <button id="full" hidden>Full Screen</button>
+</div>
+<div id="all"><div id="heads" class="row"></div><div id="grid"></div><div id="strips" class="row"></div></div>
+<div id="tabs">
+  <button data-to="clips">Clips</button><button data-to="both">Clips + Mixer</button><button data-to="mixer">Mixer</button><button data-to="mixsends">Mixer + Sends</button><button data-to="sends">Sends</button>
+  <div class="gap"></div><button id="left">&#9664;</button><div id="bank"></div><button id="right">&#9654;</button>
+</div>
+<div id="lost">Connecting to Live...</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), key = location.search;
+let set = null, shut = [], cells = [], rows = [], strips = {}, last = null, drag = {}, heard = 0, marked = {};
+
+// ---- what is asked for, one request at a time so nothing overtakes; a fader's older moves are dropped
+let asked = [], sending = false;
+function ask(line) {
+  const vol = /^(vol|pan|send|cross) /.test(line) && line.slice(0, line.lastIndexOf(' ') + 1);
+  if (vol) asked = asked.filter(l => !l.startsWith(vol));
+  asked.push(line);
+  if (!sending) send();
+}
+async function send() {
+  sending = true;
+  while (asked.length) {
+    const body = asked.splice(0, 60).join('\n');
+    try { await fetch('/do' + key, { method:'POST', body, signal:AbortSignal.timeout(3000) }); }
+    catch { asked = []; }          // never done late: a launch after a lost link would be a surprise
+  }
+  sending = false;
+}
+
+function el(cls, parent, tag = 'div') { const e = document.createElement(tag); e.className = cls; parent.append(e); return e; }
+function paint(e, fill, ink) { e.style.background = '#' + fill; e.style.color = '#' + ink; }
+
+// a tap, not the start of a scroll
+function tap(e, does) {
+  let from = null;
+  e.addEventListener('pointerdown', v => { from = [v.clientX, v.clientY]; });
+  e.addEventListener('pointercancel', () => { from = null; });
+  e.addEventListener('pointerup', v => {
+    if (from && Math.hypot(v.clientX - from[0], v.clientY - from[1]) < 12) does();
+    from = null;
+  });
+}
+
+const hidden = t => { for (let g = set.tracks[t].up; g >= 0; g = set.tracks[g].up) if (shut[g]) return true; return false; };
+const within = (t, g) => { for (let u = set.tracks[t].up; u >= 0; u = set.tracks[u].up) if (u === g) return true; return false; };
+
+// ---- the fader's scale: even to -30 dB and closing up below
+const down = db => { const u = 6 - db, v = Math.max(u - 36, 0); return Math.min(1, Math.max(0, .02 + .016 * u - .000156 * v * v)); };
+function dbAt(d) { let lo = -80, hi = 6; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (down(m) > d) lo = m; else hi = m; } return hi; }
+
+function showVolume(s, db) {
+  s.knob.style.top = `calc(8px + (100% - 16px) * ${down(db)})`;
+  s.db.textContent = db <= -69 ? '-inf' : db.toFixed(1);
+}
+
+function showSend(x, db) {
+  x.e.classList.toggle('off', db === null);
+  x.i.style.height = db === null || db <= -66 ? 0 : (1 - down(db + 6)) * 100 + '%';
+  x.b.textContent = db === null || db <= -66 ? 'off' : db.toFixed(0);
+}
+function showPan(x, v) {      // out from the centre
+  x.i.style.left = 50 + Math.min(0, v) * 50 + '%'; x.i.style.width = Math.abs(v) * 50 + '%';
+  const p = Math.round(v * 50);
+  if (x.b) x.b.textContent = p === 0 ? 'C' : p < 0 ? -p + 'L' : p + 'R';
+}
+// moved from where it is, never jumped to the finger; from() gives nothing while that is not known
+function slide(e, id, from, to, twice) {
+  let at = 0;
+  e.addEventListener('pointerdown', v => {
+    const f = from(), again = v.timeStamp - at < 300;
+    at = v.timeStamp;
+    if (f === undefined || f === null) return;
+    if (twice && again) { twice(); return; }
+    e.setPointerCapture(v.pointerId); drag[id] = { x:v.clientX, y:v.clientY, f };
+  });
+  e.addEventListener('pointermove', v => { const d = drag[id]; if (d) to(d.f, v.clientX - d.x, v.clientY - d.y); });
+  for (const end of ['pointerup', 'pointercancel']) e.addEventListener(end, () => { const d = drag[id]; setTimeout(() => { if (drag[id] === d) delete drag[id]; }, 150); });
+}
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function panBox(parent, id, from, does, label) {
+  const e = el('pan', parent), x = { i:el('', e, 'i'), b:label ? el('', e, 'b') : null };
+  const set = v => { v = Math.abs(v) < .03 ? 0 : v; showPan(x, v); does(v); };
+  slide(e, id, from, (f, dx) => set(clamp(f + dx / (label ? 90 : e.clientWidth / 2), -1, 1)), () => set(0));
+  return x;
+}
+
+function strip(t, parent) {
+  const tr = set.tracks[t], main = tr.k === 'm', e = el('strip' + (main ? ' main' : ''), parent), s = { was:{} };
+  if (tr.k !== 'r') {
+    const b = el('stop', e, 'button');
+    if (main) { b.textContent = 'Stop All'; tap(b, () => ask('stopall')); }
+    else { el('square', b); s.pie = el('pie', b); tap(b, () => ask('stop ' + t)); }
+  } else el('stop', e).textContent = 'Return';
+  if ('cg'.includes(tr.k)) {
+    const all = el('sends', e), returns = set.tracks.filter(x => x.k === 'r');
+    s.send = returns.map((ret, i) => {
+      const b = el('send', all), x = { e:b, i:el('', b, 'i') };
+      el('', b, 'b').textContent = String.fromCharCode(65 + i); x.b = el('', b, 'b');
+      slide(b, t + 's' + i, () => s.was['s' + i] === null ? null : down(s.was['s' + i] + 6), (f, dx, dy) => {
+        const db = clamp(dbAt(clamp(f + dy / Math.max(b.clientHeight, 140), 0, 1)) - 6, -66, 0);
+        s.was['s' + i] = db; showSend(x, db); ask(`send ${t} ${i} ${db.toFixed(1)}`);
+      });
+      return x;
+    });
+  } else if (tr.k === 'r') el('sends', e);
+  if (!main) s.pan = panBox(e, t + 'p', () => s.was.pan, v => { s.was.pan = v; ask(`pan ${t} ${v.toFixed(2)}`); }, true);
+  else {
+    const c = el('cross', e);
+    el('', c, 'span').textContent = 'A';
+    s.cross = panBox(c, 'cross', () => s.was.cross, v => { s.was.cross = v; ask('cross ' + v.toFixed(2)); }, false);
+    el('', c, 'span').textContent = 'B';
+  }
+  const f = el('fader', e);
+  s.level = el('level', f); s.knob = el('knob', f); s.db = el('db', f);
+  slide(f, String(t), () => s.was.v === undefined ? undefined : down(s.was.v), (from, dx, dy) => {
+    const db = dbAt(clamp(from + dy / (f.clientHeight - 16), 0, 1));
+    s.was.v = db; showVolume(s, db); ask(`vol ${t} ${db.toFixed(2)}`);
+  });
+  if (tr.k === 'c' || tr.k === 'g') {
+    const k = el('keys', e);
+    s.o = el('o', k, 'button'); s.o.textContent = t + 1; tap(s.o, () => ask(`on ${t} ${s.was.o ? 0 : 1}`));
+    s.s = el('s', k, 'button'); s.s.textContent = 'S'; tap(s.s, () => ask('solo ' + t));
+    if (tr.k === 'c') { s.a = el('a', k, 'button'); s.a.textContent = 'R'; tap(s.a, () => ask('arm ' + t)); }
+  }
+  strips[t] = s;
+}
+
+function build() {
+  const heads = $('heads'), grid = $('grid'), feet = $('strips');
+  heads.textContent = grid.textContent = feet.textContent = '';
+  cells = []; rows = []; strips = {}; drag = {}; marked = {};
+  const before = last;
+  last = null;
+  const cols = set.tracks.map((_, t) => t).filter(t => 'cg'.includes(set.tracks[t].k) && !hidden(t));
+  for (const t of cols) {
+    const tr = set.tracks[t], h = el('cell', heads);
+    paint(h, ...tr.c); el('', h, 'span').textContent = tr.name;
+    if (tr.k === 'g') { el('fold', h).textContent = shut[t] ? '\u25B8' : '\u25BE'; tap(h, () => { shut[t] = !shut[t]; build(); }); }
+  }
+  const corner = el('cell scene', heads); el('w', corner, 'span').textContent = 'Scenes'; el('m', corner, 'span').textContent = 'Main'; corner.style.background = 'var(--desk)';
+  set.scenes.forEach((sc, s) => {
+    const row = el('row', grid);
+    for (const t of cols) {
+      const tr = set.tracks[t], clip = tr.slots[s], c = el('cell', row);
+      if (!clip) { c.classList.add('empty'); continue; }
+      el('mark', c);
+      if (tr.k === 'g') { c.style.color = '#' + tr.c[0]; }
+      else { el('', c, 'span').textContent = clip[0]; paint(c, clip[1], clip[2]); if (!clip[3]) c.classList.add('off'); }
+      if (tr.k === 'g' || clip[3]) tap(c, () => ask(`clip ${t} ${s}`));
+      cells.push({ c, t, s, kids:tr.k === 'g' ? set.tracks.map((_, i) => i).filter(i => within(i, t)) : [t], was:0 });
+    }
+    const c = el('cell scene', row);
+    paint(c, sc[1], sc[2]); el('mark', c); el('', c, 'span').textContent = sc[0] || String(s + 1);
+    tap(c, () => ask('scene ' + s));
+    rows.push(row);
+  });
+  for (const t of cols) strip(t, feet);
+  set.tracks.forEach((tr, t) => { if (tr.k === 'r') { strip(t, feet); el('cell', heads).textContent = tr.name; heads.insertBefore(heads.lastChild, corner); } });
+  const m = set.tracks.findIndex(tr => tr.k === 'm');
+  if (m >= 0) strip(m, feet);
+  // the empty places under the returns' heads
+  const returns = set.tracks.filter(tr => tr.k === 'r').length;
+  for (const row of rows) for (let i = 0; i < returns; i++) row.insertBefore(el('cell empty', row), row.querySelector('.scene'));
+  $('name').textContent = set.name;
+  columns = cols.length + returns; document.body.style.setProperty('--n', returns);
+  fit();
+  if (before && before.t.length === set.tracks.length) show(before);
+}
+
+// ---- sixteen across (eight upright), and the bank buttons that step by as many
+let columns = 0, step = 1;
+const across = () => innerWidth > innerHeight ? 16 : 8;
+function fit() {
+  step = Math.max(40, Math.floor(($('all').clientWidth - 114) / across()));
+  document.body.style.setProperty('--w', step - 2 + 'px');
+  bank();
+}
+function bank() {
+  const first = Math.round($('all').scrollLeft / step);
+  $('left').disabled = first <= 0; $('right').disabled = first + across() >= columns;
+  $('bank').textContent = `${first + 1} - ${Math.min(first + across(), columns)} / ${columns}`;
+}
+function turn(by) { $('all').scrollTo({ left:(Math.round($('all').scrollLeft / step) + by * across()) * step, behavior:'smooth' }); }
+$('all').addEventListener('scroll', bank, { passive:true });
+addEventListener('resize', fit);
+
+function view(to) {
+  document.body.dataset.view = to;
+  document.querySelectorAll('#tabs [data-to]').forEach(b => b.classList.toggle('lit', b.dataset.to === to));
+  try { localStorage.setItem('view', to); } catch {}
+}
+document.querySelectorAll('#tabs [data-to]').forEach(b => tap(b, () => view(b.dataset.to)));
+tap($('left'), () => turn(-1)); tap($('right'), () => turn(1));
+let kept = null;
+try { kept = localStorage.getItem('view'); } catch {}
+view(['clips', 'both', 'mixer', 'mixsends', 'sends'].includes(kept) ? kept : 'both');
+
+function mark(what, s) {
+  if (marked[what] === s) return;
+  if (rows[marked[what]]) rows[marked[what]].classList.remove(what);
+  if (rows[s]) rows[s].classList.add(what);
+  marked[what] = s;
+}
+function show(n) {
+  for (const x of cells) {
+    const now = x.kids.some(t => n.t[t][1] === x.s) ? 2 : x.kids.some(t => n.t[t][0] === x.s) ? 1 : 0;
+    if (now !== x.was) { x.c.classList.toggle('playing', now === 1); x.c.classList.toggle('waiting', now === 2); x.was = now; }
+  }
+  for (const t in strips) {
+    const s = strips[t], v = n.t[t], w = s.was;
+    if (w.m !== v[3]) { s.level.style.clipPath = `inset(${v[3] <= -70 ? 100 : down(v[3]) * 100}% 0 0 0)`; w.m = v[3]; }
+    if (!drag[t] && w.v !== v[4]) { showVolume(s, v[4]); w.v = v[4]; }
+    if (s.pan && !drag[t + 'p'] && w.pan !== v[8]) { showPan(s.pan, v[8]); w.pan = v[8]; }
+    if (s.send) s.send.forEach((x, i) => {
+      const db = v[9][i] === undefined ? null : v[9][i];
+      if (!drag[t + 's' + i] && w['s' + i] !== db) { showSend(x, db); w['s' + i] = db; }
+    });
+    if (s.cross && !drag.cross && w.cross !== n.cross) { showPan(s.cross, n.cross); w.cross = n.cross; }
+    if (s.pie) {
+      const p = set.tracks[t].k === 'g' ? 0 : v[2];
+      if (w.p !== p) { s.pie.style.setProperty('--p', p); w.p = p; }
+    }
+    ['o', 's', 'a'].forEach((k, i) => { if (s[k] && w[k] !== v[5 + i]) { s[k].classList.toggle('lit', !!v[5 + i]); w[k] = v[5 + i]; } });
+  }
+  mark('sel', n.sel); mark('now', n.now); mark('due', n.due); mark('lit', n.now >= 0 ? n.now : n.sel);   // chosen next, playing, launched but not begun
+  $('play').classList.toggle('lit', !!n.run);
+  $('click').classList.toggle('lit', !!n.click);
+  $('tempo').textContent = n.tempo.toFixed(2);
+  $('place').textContent = n.place;
+  $('name').textContent = n.say ? 'Loading ' + n.say : set.name;
+  last = n;
+}
+
+// ---- the link
+let link = null;
+function open() {
+  if (link) link.close();
+  heard = Date.now();
+  link = new EventSource('/events' + key);
+  const ok = () => { heard = Date.now(); $('lost').hidden = true; };
+  link.addEventListener('layout', v => {
+    ok();
+    const now = JSON.parse(v.data), other = !set || set.name !== now.name || set.tracks.length !== now.tracks.length;
+    if (set && set.page !== now.page) { location.reload(); return; }     // Live has a newer page than this
+    set = now;
+    if (other) shut = set.tracks.map(t => !!t.shut);
+    build();
+  });
+  link.onmessage = v => { ok(); if (set) { const n = JSON.parse(v.data); if (n.t.length === set.tracks.length) show(n); } };
+  link.addEventListener('alive', ok);
+}
+setInterval(() => { if (Date.now() - heard > 9000) { $('lost').textContent = 'Live is not answering. Trying again...'; $('lost').hidden = false; open(); } }, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) open(); });
+
+for (const b of ['play', 'stopall', 'tap', 'click']) tap($(b), () => ask(b));
+const root = document.documentElement, full = root.requestFullscreen || root.webkitRequestFullscreen;
+if (full && !navigator.standalone) {
+  $('full').hidden = false;
+  $('full').addEventListener('click', () => {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else full.call(root);
+  });
+}
+document.addEventListener('gesturestart', v => v.preventDefault());
+document.addEventListener('contextmenu', v => v.preventDefault());
+open();
+</script>
+</body>
+</html>

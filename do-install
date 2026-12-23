@@ -1,0 +1,6 @@
+#!/bin/zsh
+# Puts the script where Live looks for it, over any copy already there. README.md says what to do next.
+cd ${0:A:h}
+TO="${1:-$HOME/Music/Ableton/User Library/Remote Scripts}"
+[[ -d "${TO:h}" ]] || { echo "No User Library at ${TO:h}. Give the Remote Scripts folder: ./do-install <folder>"; exit 1 }
+mkdir -p "$TO/SetPad" && cp SetPad/*.py SetPad/page.html "$TO/SetPad/" && rm -rf "$TO/SetPad/__pycache__" && echo "Installed: $TO/SetPad. Restart Live to load it."
