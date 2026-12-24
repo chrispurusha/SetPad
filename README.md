@@ -5,6 +5,11 @@ page on your own network. Nothing is installed on the iPad.
 
 Made for Live 12 on a Mac. It should run on Windows, but has not been tried there.
 
+## Get it
+
+Download `SetPad-<version>.zip` from [Releases](https://github.com/chrispurusha/SetPad/releases) and unpack it. It is a beta: see the
+release's known issues.
+
 ## Install
 
 1. Quit Live.

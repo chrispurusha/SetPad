@@ -1,0 +1,28 @@
+#!/bin/zsh
+#
+# do-release - packs SetPad into SetPad-<version>.zip, the same for a Mac and Windows, after running its tests.
+#
+#   ./do-release beta|patch|minor|major|final   the next version, from the newest tag
+#   ./do-release 0.1.0-beta.1                   a version as given; none reuses the newest tag
+#   ./do-release beta ~/tmp                     into a different directory (default: the Desktop)
+#
+# Never creates or pushes the tag. The version rules are ../SynthLib/tools/release.zsh; nothing else of SynthLib is used.
+
+set -e
+cd ${0:a:h}
+source ../SynthLib/tools/release.zsh
+
+release_begin SetPad "$@"
+release_build test/do-test
+mkdir "$RELEASE_DIR/SetPad"
+cp SetPad/*.py SetPad/page.html "$RELEASE_DIR/SetPad/"
+print -r -- $VERSION_CLEAN > "$RELEASE_DIR/SetPad/version.txt"
+sed $'s/$/\r/' LICENSE > "$RELEASE_DIR/LICENSE.txt"
+{ print "SetPad $VERSION_CLEAN\n"; sed -e 1,2d -e 's/ On a Mac, `.\/do-install` does this step\.//' -e '/^## Get it/,/^## Install/{/^## Install/!d;}' README.md; } \
+    | sed $'s/$/\r/' > "$RELEASE_DIR/Read Me First.txt"
+
+out="$DIST/$ARCHIVE.zip"
+rm -f "$out"
+( cd "$RELEASE_DIR" && zip -qrX "$out" . -x '*.DS_Store' )
+print "\ndone: $out ($(du -h "$out" | cut -f1))"
+release_tag_hint

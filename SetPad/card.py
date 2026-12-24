@@ -16,6 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 # Notes: Docs/design.md - "notes §k" refers there.
+import os
 import socket
 import struct
 import sys
@@ -64,12 +65,21 @@ def addresses():
     return [(kind, a) for _, kind, a in sorted(found, key=lambda f: f[0])]
 
 
+def version():
+    """What do-release wrote beside this file, or nothing"""
+    try:
+        with open(os.path.join(os.path.dirname(__file__), 'version.txt'), encoding='ascii') as f:
+            return ' ' + f.read().strip()
+    except (OSError, ValueError):
+        return ''
+
+
 def page(port, key, pages):
     boxes = ''
     for kind, a in addresses():
         url = 'http://%s:%d/?k=%s' % (a, port, key)
         boxes += '<section><h2>%s</h2>%s<p>%s</p></section>' % (kind, qr_svg(url), url)
-    return HEAD + (boxes or '<p>This computer is on no network.</p>') + '</div><p>%d connected. Anyone with the address can play the set.</p>' % pages
+    return HEAD + (boxes or '<p>This computer is on no network.</p>') + '</div><p>%d connected. Anyone with the address can play the set.</p><p>SetPad%s</p>' % (pages, version())
 
 
 HEAD = '''<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>SetPad</title>
