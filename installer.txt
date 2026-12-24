@@ -1,0 +1,3 @@
+# What ChrisPurushaInstaller offers from this repository: app, plugin or script|name|group|what it is.
+# Read from the main branch and at each release; see Docs/adding-products.md in that repository.
+script|SetPad|Studio tools|Ableton Live's clips, scenes, transport and mixer in an iPad's browser. Beta.

@@ -8,7 +8,8 @@ Made for Live 12 on a Mac. It should run on Windows, but has not been tried ther
 ## Get it
 
 Download `SetPad-<version>.zip` from [Releases](https://github.com/chrispurusha/SetPad/releases) and unpack it. It is a beta: see the
-release's known issues.
+release's known issues. Or let [ChrisPurushaInstaller](https://github.com/chrispurusha/ChrisPurushaInstaller) 0.3.0 or later do steps 1
+and 2 below; then start at step 3.
 
 ## Install
 
