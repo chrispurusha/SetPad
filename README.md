@@ -59,3 +59,7 @@ change the key, delete `settings.json` and restart Live.
 Set its Control Surface row to None and delete the `SetPad` folder.
 
 GPL v3 or later. SetPad is not made or endorsed by Ableton.
+
+## Support
+
+If this is useful to you, you can [buy me a coffee](https://www.buymeacoffee.com/chrispurusha).
